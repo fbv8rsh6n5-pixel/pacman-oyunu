@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Space Pac-Man</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #03020a;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(80,0,140,0.35), transparent 50%),
+      radial-gradient(ellipse at 80% 70%, rgba(0,120,180,0.25), transparent 50%),
+      radial-gradient(ellipse at 50% 100%, rgba(120,0,80,0.25), transparent 60%),
+      #03020a;
+    font-family: 'Courier New', monospace;
+    color: #fff;
+    overflow-x: hidden;
+  }
+  #game-container {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 10px;
+    position: relative;
+  }
+  h1.title {
+    text-align: center;
+    font-size: 1.6em;
+    letter-spacing: 4px;
+    margin: 10px 0;
+    color: #ffe600;
+    text-shadow: 0 0 5px #ffe600, 0 0 15px #ff8800, 0 0 30px #ff00ff;
+  }
+  #hud {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 8px;
+    font-size: 0.95em;
+    font-weight: bold;
+    letter-spacing: 1px;
+  }
+  #hud .score { color: #39e9ff; text-shadow: 0 0 6px #39e9ff; }
+  #hud .level { color: #ff66dd; text-shadow: 0 0 6px #ff66dd; }
+  #hud .lives-wrap { color: #ffe600; text-shadow: 0 0 6px #ffe600; display:flex; align-items:center; gap:4px; }
+  .life-icon {
+    display: inline-block;
+    width: 16px; height: 16px;
+    background: #ffe600;
+    border-radius: 50%;
+    clip-path: polygon(0% 0%, 100% 0%, 100% 35%, 45% 50%, 100% 65%, 100% 100%, 0% 100%);
+    box-shadow: 0 0 6px #ffe600;
+  }
+  #canvas-wrap {
+    position: relative;
+    border: 2px solid #00eaff;
+    border-radius: 10px;
+    box-shadow: 0 0 18px #00eaff, inset 0 0 25px rgba(0,234,255,0.15);
+    overflow: hidden;
+  }
+  #gameCanvas {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .overlay {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: rgba(2,2,15,0.88);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center; gap: 14px;
+    padding: 20px;
+  }
+  .overlay.hidden { display: none; }
+  .overlay h2 {
+    margin: 0;
+    font-size: 1.6em;
+    letter-spacing: 3px;
+    color: #ff66dd;
+    text-shadow: 0 0 8px #ff66dd, 0 0 20px #9b30ff;
+  }
+  .overlay p { margin: 0; font-size: 0.95em; color: #cdeaff; line-height: 1.6; }
+  .overlay .accent { color: #ffe600; text-shadow: 0 0 6px #ffe600; }
+  .neon-btn {
+    background: transparent;
+    border: 2px solid #39ff7a;
+    color: #39ff7a;
+    text-shadow: 0 0 6px #39ff7a;
+    box-shadow: 0 0 10px #39ff7a;
+    padding: 10px 26px;
+    font-family: inherit;
+    font-size: 1em;
+    font-weight: bold;
+    letter-spacing: 2px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: transform 0.1s;
+  }
+  .neon-btn:active { transform: scale(0.96); }
+  #mobileControls {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    margin-top: 14px;
+    user-select: none;
+  }
+  .ctrl-row { display: flex; gap: 6px; }
+  .ctrl-btn {
+    width: 56px; height: 56px;
+    font-size: 1.4em;
+    background: rgba(0,234,255,0.08);
+    border: 2px solid #00eaff;
+    color: #00eaff;
+    text-shadow: 0 0 6px #00eaff;
+    box-shadow: 0 0 8px rgba(0,234,255,0.5);
+    border-radius: 10px;
+    touch-action: none;
+    cursor: pointer;
+  }
+  .ctrl-btn:active { background: rgba(0,234,255,0.3); }
+  #btnFreeze {
+    border-color: #9be8ff;
+    color: #9be8ff;
+    text-shadow: 0 0 6px #9be8ff;
+    box-shadow: 0 0 8px rgba(155,232,255,0.5);
+  }
+  #btnFreeze.disabled { opacity: 0.3; pointer-events: none; }
+  .footer-note {
+    text-align: center;
+    font-size: 0.75em;
+    color: #6677aa;
+    margin-top: 8px;
+  }
+
+  /* ---- Skill Tree ---- */
+  .skill-cards {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 380px;
+  }
+  .skill-card {
+    width: 105px;
+    border: 2px solid #39e9ff;
+    border-radius: 8px;
+    padding: 10px 6px;
+    background: rgba(0,234,255,0.06);
+    cursor: pointer;
+    transition: transform 0.12s, box-shadow 0.12s;
+    box-shadow: 0 0 8px rgba(0,234,255,0.3);
+  }
+  .skill-card:hover, .skill-card:active {
+    transform: translateY(-3px);
+    box-shadow: 0 0 16px #39e9ff;
+    border-color: #fff;
+  }
+  .skill-card .icon { font-size: 2em; display:block; margin-bottom:4px; }
+  .skill-card .name { font-size: 0.8em; font-weight:bold; color:#ffe600; letter-spacing:1px; }
+  .skill-card .desc { font-size: 0.65em; color:#cdeaff; margin-top:4px; line-height:1.3; }
+
+  /* ---- HUD skill icons ---- */
+  .skills-wrap {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+  .skill-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px; height: 20px;
+    border-radius: 5px;
+    border: 1px solid #39ff7a;
+    color: #39ff7a;
+    font-size: 0.75em;
+    text-shadow: 0 0 4px #39ff7a;
+    box-shadow: 0 0 4px #39ff7a;
+  }
+  .skill-badge.used { opacity: 0.3; border-color:#666; color:#888; text-shadow:none; box-shadow:none; }
+  .skill-badge.double { border-color:#ffe600; color:#ffe600; text-shadow:0 0 4px #ffe600; box-shadow:0 0 4px #ffe600; }
+
+  /* ---- Trophy / Achievements ---- */
+  #trophyBtn {
+    position: absolute;
+    top: 6px; right: 6px;
+    z-index: 6;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    border: 2px solid #ffe600;
+    background: rgba(2,2,15,0.6);
+    color: #ffe600;
+    font-size: 1em;
+    text-shadow: 0 0 6px #ffe600;
+    box-shadow: 0 0 8px rgba(255,230,0,0.5);
+    cursor: pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .achievement-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    max-width: 360px;
+    max-height: 260px;
+    overflow-y: auto;
+  }
+  .achievement-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 1px solid #444;
+    border-radius: 6px;
+    padding: 8px 10px;
+    text-align: left;
+    opacity: 0.45;
+    filter: grayscale(1);
+  }
+  .achievement-item.unlocked {
+    opacity: 1;
+    filter: none;
+    border-color: #ffe600;
+    box-shadow: 0 0 10px rgba(255,230,0,0.4);
+  }
+  .achievement-item .ach-icon { font-size: 1.6em; }
+  .achievement-item .ach-text { font-size: 0.8em; line-height: 1.4; }
+  .achievement-item .ach-text b { color: #ffe600; }
+  .achievement-item.unlocked .ach-text b { text-shadow: 0 0 6px #ffe600; }
+
+  /* ---- Achievement unlock banner ---- */
+  #achievementBanner {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    z-index: 8;
+    margin: 0 auto;
+    padding: 8px 14px;
+    background: linear-gradient(90deg, rgba(255,230,0,0.15), rgba(255,102,221,0.25), rgba(255,230,0,0.15));
+    border-bottom: 2px solid #ffe600;
+    color: #ffe600;
+    text-shadow: 0 0 6px #ffe600;
+    font-size: 0.85em;
+    font-weight: bold;
+    letter-spacing: 1px;
+    text-align: center;
+    transform: translateY(-120%);
+    transition: transform 0.4s ease-out;
+    pointer-events: none;
+  }
+  #achievementBanner.show { transform: translateY(0); }
+</style>
+</head>
+<body>
+<div id="game-container">
+  <h1 class="title">SPACE PAC-MAN</h1>
+  <div id="hud">
+    <div class="score">SCORE: <span id="scoreVal">0</span></div>
+    <div class="level">LEVEL: <span id="levelVal">1</span></div>
+    <div class="lives-wrap">LIVES: <span id="livesIcons"></span></div>
+    <div class="skills-wrap" id="skillsWrap"></div>
+  </div>
+  <div id="canvas-wrap">
+    <canvas id="gameCanvas"></canvas>
+    <div id="achievementBanner"></div>
+    <button id="trophyBtn" title="Achievements">&#127942;</button>
+
+    <div class="overlay" id="startScreen">
+      <h2>SPACE PAC-MAN</h2>
+      <p>Eat all <span class="accent">stars</span> while dodging alien ghosts.<br>
+      Reach Level 2 for <span class="accent">planets</span> (power pellets)!<br>
+      Level 3 adds deadly <span class="accent">black holes</span>.<br>
+      Use Arrow Keys / WASD or the on-screen buttons.</p>
+      <button class="neon-btn" id="startBtn">START GAME</button>
+    </div>
+
+    <div class="overlay hidden" id="levelCompleteScreen">
+      <h2>LEVEL <span id="completedLevel"></span> COMPLETE!</h2>
+      <p>Get ready for the next sector...</p>
+    </div>
+
+    <div class="overlay hidden" id="skillScreen">
+      <h2>CHOOSE YOUR POWER</h2>
+      <p>Pick one upgrade for the next sector:</p>
+      <div class="skill-cards" id="skillCards"></div>
+    </div>
+
+    <div class="overlay hidden" id="achievementPanel">
+      <h2>ACHIEVEMENTS</h2>
+      <div class="achievement-list" id="achievementList"></div>
+      <button class="neon-btn" id="closeAchBtn">CLOSE</button>
+    </div>
+
+    <div class="overlay hidden" id="gameOverScreen">
+      <h2>GAME OVER</h2>
+      <p>Final Score: <span class="accent" id="finalScore"></span></p>
+      <button class="neon-btn" id="restartBtn1">RESTART</button>
+    </div>
+
+    <div class="overlay hidden" id="winScreen">
+      <h2>YOU WIN!</h2>
+      <p>You cleared all sectors!<br>Final Score: <span class="accent" id="winScore"></span></p>
+      <button class="neon-btn" id="restartBtn2">PLAY AGAIN</button>
+    </div>
+  </div>
+
+  <div id="mobileControls">
+    <button class="ctrl-btn" id="btnUp">&#9650;</button>
+    <div class="ctrl-row">
+      <button class="ctrl-btn" id="btnLeft">&#9664;</button>
+      <button class="ctrl-btn" id="btnDown">&#9660;</button>
+      <button class="ctrl-btn" id="btnRight">&#9654;</button>
+    </div>
+    <button class="ctrl-btn" id="btnFreeze">&#10052;</button>
+  </div>
+  <p class="footer-note">Arrow keys / WASD also work on desktop</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ===================== CONFIG =====================
+  const TILE = 24;
+  const COLS = 19;
+  const ROWS = 21;
+
+  // 1 = wall, 0 = floor
+  const MAZE = [
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+    [1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,1],
+    [1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,1,1,0,1],
+    [1,0,0,0,1,0,0,0,1,0,0,0,0,0,1,0,1,0,1],
+    [1,0,1,0,1,1,1,0,1,1,1,1,1,1,1,0,1,0,1],
+    [1,0,1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0,1],
+    [1,0,1,0,1,0,1,0,1,0,1,1,1,0,1,0,1,1,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,0,1,1,1,0,1,0,1,0,1,1,1,0,1,0,1],
+    [1,0,0,0,1,0,1,0,0,0,0,0,1,0,0,0,0,0,1],
+    [1,1,1,0,1,0,1,1,1,1,1,0,1,0,1,1,1,1,1],
+    [1,0,1,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,0,1,1,1,1,1,0,1,1,1,1,1,1,1,0,1],
+    [1,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,1],
+    [1,0,1,0,1,0,1,0,1,1,1,0,1,1,1,1,1,0,1],
+    [1,0,1,0,0,0,1,0,0,0,0,0,0,0,0,0,1,0,1],
+    [1,0,1,0,1,0,1,1,1,0,1,0,1,0,1,0,1,0,1],
+    [1,0,0,0,0,0,0,0,0,0,0,0,1,0,1,0,0,0,1],
+    [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
+  ];
+
+  const PACMAN_START = {col:9, row:19};
+  const GHOST_SPAWNS = [
+    {col:9, row:9},
+    {col:9, row:11},
+    {col:7, row:10},
+    {col:11, row:10},
+  ];
+  const HOUSE_CENTER = {col:9, row:10};
+  const HOUSE_TILES = new Set([
+    '9,9','9,11','7,10','11,10','7,9','8,9','10,9','11,9','7,11','8,11','10,11','11,11','9,10'
+  ]);
+  const PLANET_TILES = [[1,1],[17,1],[1,19],[17,19],[9,1],[1,10],[17,10],[9,13]];
+  const BLACKHOLE_TILES = [[5,5],[13,5],[5,15],[13,15],[5,9],[13,9]];
+
+  const GHOST_COLORS = ['#39ff7a', '#c34cff', '#39e9ff', '#ff9d39'];
+  // Base speeds reduced 40% from the original {1:2.0, 2:2.4, 3:2.9} while
+  // preserving the relative per-level differences.
+  const GHOST_SPEEDS = {1: 1.2, 2: 1.44, 3: 1.74};
+  const GHOST_FRIGHTENED_SPEED = 0.78; // 1.3 * 0.6
+  const GHOST_EATEN_SPEED = 2.16; // 3.6 * 0.6
+  const RANDOM_FACTOR = {1: 0.30, 2: 0.15, 3: 0.05};
+
+  const DIRS = [{x:0,y:-1},{x:-1,y:0},{x:0,y:1},{x:1,y:0}]; // up, left, down, right
+
+  // ===================== SKILLS / ACHIEVEMENTS =====================
+  const SKILLS = {
+    speed:       {id:'speed',       name:'Speed Boost',  icon:'⚡', desc:'Pacman moves 20% faster, permanently.'},
+    shield:      {id:'shield',      name:'Shield',       icon:'\u{1F6E1}', desc:'Survive one ghost hit per level without losing a life.'},
+    magnet:      {id:'magnet',      name:'Magnet',       icon:'\u{1F9F2}', desc:'Auto-collect stars within 2 tiles.'},
+    freeze:      {id:'freeze',      name:'Freeze',       icon:'❄', desc:'Press SPACE to freeze ghosts for 3s (once per level).'},
+    doubleScore: {id:'doubleScore', name:'Double Score', icon:'2X', desc:'All points doubled for the next sector.'},
+  };
+  const SKILL_IDS = Object.keys(SKILLS);
+
+  const ACHIEVEMENTS = {
+    untouchable:       {id:'untouchable',       name:'Untouchable',        icon:'\u{1F6E1}', desc:'Complete a level without losing a life.'},
+    ghostHunter:       {id:'ghostHunter',       name:'Ghost Hunter',       icon:'\u{1F47B}', desc:'Eat 3 ghosts during a single power-up frenzy.'},
+    speedDemon:        {id:'speedDemon',        name:'Speed Demon',        icon:'⚡', desc:'Complete Level 1 in under 60 seconds.'},
+    blackHoleSurvivor: {id:'blackHoleSurvivor', name:'Black Hole Survivor', icon:'\u{1F300}', desc:'Reach Level 3 and survive 30 seconds.'},
+    champion:          {id:'champion',          name:'Champion',           icon:'\u{1F3C6}', desc:'Complete all 3 levels.'},
+  };
+  const ACHIEVEMENT_IDS = Object.keys(ACHIEVEMENTS);
+
+  // ===================== HELPERS =====================
+  function isWall(col, row){
+    if(col < 0 || col >= COLS || row < 0 || row >= ROWS) return true;
+    return MAZE[row][col] === 1;
+  }
+  function isHouseTile(col, row){
+    return HOUSE_TILES.has(col + ',' + row);
+  }
+  function currentTile(e){
+    return {col: Math.floor(e.x / TILE), row: Math.floor(e.y / TILE)};
+  }
+  function tileCenter(col, row){
+    return {x: col*TILE + TILE/2, y: row*TILE + TILE/2};
+  }
+  function nowMs(){
+    return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+  }
+
+  function buildItems(level){
+    const items = [];
+    for(let r=0;r<ROWS;r++){
+      const row = [];
+      for(let c=0;c<COLS;c++){
+        if(MAZE[r][c] === 1 || isHouseTile(c,r) || (c===PACMAN_START.col && r===PACMAN_START.row)){
+          row.push(0);
+        } else {
+          row.push(1);
+        }
+      }
+      items.push(row);
+    }
+    if(level >= 2){
+      for(const p of PLANET_TILES) items[p[1]][p[0]] = 2;
+    }
+    if(level >= 3){
+      for(const b of BLACKHOLE_TILES) items[b[1]][b[0]] = 3;
+    }
+    return items;
+  }
+  function countCollectible(items){
+    let n = 0;
+    for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++) if(items[r][c]===1 || items[r][c]===2) n++;
+    return n;
+  }
+
+  // ===================== STATE =====================
+  const state = {
+    score: 0,
+    lives: 3,
+    level: 1,
+    gameState: 'start', // start | playing | levelcomplete | skillselect | gameover | win
+    items: null,
+    itemsRemaining: 0,
+    frightTimer: 0,
+    pauseTimer: 0,
+    levelTransition: false,
+
+    // ---- skill tree ----
+    skills: {speed:false, shield:false, magnet:false, freeze:false}, // acquired (persistent)
+    shieldCharge: false,    // shield use available this level
+    freezeCharge: false,    // freeze use available this level
+    freezeTimer: 0,         // ms remaining of active ghost-freeze
+    pendingDoubleScore: false, // consumed by next initLevel()
+    doubleScoreActive: false,  // double score active for current level
+
+    // ---- achievements ----
+    achievements: {},       // id -> true when unlocked
+    levelStartTime: 0,
+    level3StartTime: 0,
+    livesAtLevelStart: 3,
+    ghostsEatenInFrenzy: 0,
+  };
+  ACHIEVEMENT_IDS.forEach(id => { state.achievements[id] = false; });
+
+  const pacman = {
+    x: 0, y: 0,
+    dir: {x:0, y:0},
+    nextDir: {x:0, y:0},
+    baseSpeed: 2.6,
+    speed: 2.6,
+    mouthPhase: 0,
+    angle: 0,
+    radius: TILE * 0.42,
+  };
+
+  const ghosts = GHOST_SPAWNS.map((s, i) => ({
+    id: i,
+    color: GHOST_COLORS[i],
+    x: 0, y: 0,
+    dir: {x:0, y:-1},
+    mode: 'chase', // chase | frightened | eaten
+    speed: GHOST_SPEEDS[1],
+    baseSpeed: GHOST_SPEEDS[1],
+  }));
+
+  function setGhostMode(g, mode){
+    g.mode = mode;
+    if(mode === 'frightened') g.speed = GHOST_FRIGHTENED_SPEED;
+    else if(mode === 'eaten') g.speed = GHOST_EATEN_SPEED;
+    else g.speed = g.baseSpeed;
+  }
+
+  function placeEntities(){
+    pacman.x = (PACMAN_START.col + 0.5) * TILE;
+    pacman.y = (PACMAN_START.row + 0.5) * TILE;
+    pacman.dir = {x:0, y:0};
+    pacman.nextDir = {x:0, y:0};
+    pacman.speed = pacman.baseSpeed;
+    ghosts.forEach((g, i) => {
+      g.x = (GHOST_SPAWNS[i].col + 0.5) * TILE;
+      g.y = (GHOST_SPAWNS[i].row + 0.5) * TILE;
+      g.dir = {x:0, y:-1};
+      g.mode = 'chase';
+      g.speed = g.baseSpeed;
+    });
+  }
+
+  function initLevel(level){
+    state.level = level;
+    state.items = buildItems(level);
+    state.itemsRemaining = countCollectible(state.items);
+    state.frightTimer = 0;
+    state.pauseTimer = 0;
+    state.freezeTimer = 0;
+    const sp = GHOST_SPEEDS[level] || GHOST_SPEEDS[3];
+    ghosts.forEach(g => { g.baseSpeed = sp; });
+    placeEntities();
+
+    // per-level skill charges
+    state.shieldCharge = state.skills.shield;
+    state.freezeCharge = state.skills.freeze;
+    state.doubleScoreActive = state.pendingDoubleScore;
+    state.pendingDoubleScore = false;
+
+    // achievement tracking
+    state.livesAtLevelStart = state.lives;
+    state.ghostsEatenInFrenzy = 0;
+    if(level === 1) state.levelStartTime = nowMs();
+    if(level === 3) state.level3StartTime = nowMs();
+
+    updateHUD();
+  }
+
+  function restartGame(){
+    state.score = 0;
+    state.lives = 3;
+    state.level = 1;
+    state.levelTransition = false;
+    state.gameState = 'playing';
+    state.skills = {speed:false, shield:false, magnet:false, freeze:false};
+    state.shieldCharge = false;
+    state.freezeCharge = false;
+    state.freezeTimer = 0;
+    state.pendingDoubleScore = false;
+    state.doubleScoreActive = false;
+    pacman.baseSpeed = 2.6;
+    pacman.speed = 2.6;
+    initLevel(1);
+    hideOverlays();
+    updateHUD();
+  }
+
+  // ===================== AI / MOVEMENT =====================
+  function chooseGhostDir(g){
+    const {col, row} = currentTile(g);
+    let candidates = DIRS.filter(d => !isWall(col + d.x, row + d.y));
+    if(candidates.length === 0) return {x:0, y:0};
+    if(candidates.length > 1){
+      const nonReverse = candidates.filter(d => !(d.x === -g.dir.x && d.y === -g.dir.y));
+      if(nonReverse.length > 0) candidates = nonReverse;
+    }
+
+    if(g.mode === 'frightened'){
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    let target;
+    if(g.mode === 'eaten'){
+      target = {x: (HOUSE_CENTER.col + 0.5) * TILE, y: (HOUSE_CENTER.row + 0.5) * TILE};
+    } else {
+      const rf = RANDOM_FACTOR[state.level] || 0.05;
+      if(Math.random() < rf){
+        return candidates[Math.floor(Math.random() * candidates.length)];
+      }
+      target = {x: pacman.x, y: pacman.y};
+    }
+
+    let best = candidates[0], bestDist = Infinity;
+    for(const d of candidates){
+      const nx = (col + d.x + 0.5) * TILE;
+      const ny = (row + d.y + 0.5) * TILE;
+      const dist = (nx - target.x)*(nx - target.x) + (ny - target.y)*(ny - target.y);
+      if(dist < bestDist){ bestDist = dist; best = d; }
+    }
+    return best;
+  }
+
+  // Generic tile-based movement: an entity travels toward the center of its
+  // current tile; once it reaches (or would pass) that center this frame, it
+  // snaps exactly onto it, lets `decide` pick/confirm a direction, then moves
+  // any leftover distance in the (possibly new) direction. This avoids the
+  // classic oscillation bug where a fixed "near center" threshold gets
+  // re-triggered every frame when speed >= threshold.
+  function stepEntity(e, decide){
+    const col = Math.floor(e.x / TILE), row = Math.floor(e.y / TILE);
+    const c = tileCenter(col, row);
+
+    if(e.dir.x === 0 && e.dir.y === 0){
+      e.x = c.x; e.y = c.y;
+      decide(e, col, row);
+      if(e.dir.x !== 0 || e.dir.y !== 0){
+        e.x += e.dir.x * e.speed;
+        e.y += e.dir.y * e.speed;
+      }
+      return;
+    }
+
+    const dx = c.x - e.x, dy = c.y - e.y;
+    const proj = e.dir.x * dx + e.dir.y * dy; // remaining distance to center along travel dir
+    if(proj >= 0 && proj < e.speed){
+      e.x = c.x; e.y = c.y;
+      decide(e, col, row);
+      const remainder = e.speed - proj;
+      if(e.dir.x !== 0 || e.dir.y !== 0){
+        e.x += e.dir.x * remainder;
+        e.y += e.dir.y * remainder;
+      }
+      return;
+    }
+    e.x += e.dir.x * e.speed;
+    e.y += e.dir.y * e.speed;
+  }
+
+  function stepPacman(){
+    stepEntity(pacman, (e, col, row) => {
+      if((e.nextDir.x || e.nextDir.y) && !isWall(col + e.nextDir.x, row + e.nextDir.y)){
+        e.dir = e.nextDir;
+      }
+      if(isWall(col + e.dir.x, row + e.dir.y)){
+        e.dir = {x:0, y:0};
+      }
+    });
+
+    if(pacman.dir.x !== 0 || pacman.dir.y !== 0){
+      if(pacman.dir.x === 1) pacman.angle = 0;
+      else if(pacman.dir.x === -1) pacman.angle = Math.PI;
+      else if(pacman.dir.y === 1) pacman.angle = Math.PI/2;
+      else if(pacman.dir.y === -1) pacman.angle = -Math.PI/2;
+    }
+  }
+
+  function stepGhost(g){
+    if(state.freezeTimer > 0 && g.mode !== 'eaten') return;
+    stepEntity(g, (e, col, row) => {
+      if(e.mode === 'eaten' && col === HOUSE_CENTER.col && row === HOUSE_CENTER.row){
+        setGhostMode(e, state.frightTimer > 0 ? 'frightened' : 'chase');
+      }
+      e.dir = chooseGhostDir(e);
+    });
+  }
+
+  // ===================== GAME EVENTS =====================
+  function addScore(points){
+    state.score += state.doubleScoreActive ? points * 2 : points;
+  }
+
+  function collectStar(row, col){
+    state.items[row][col] = 0;
+    state.itemsRemaining--;
+    addScore(10);
+    playChomp();
+  }
+
+  function collectPlanet(row, col){
+    state.items[row][col] = 0;
+    state.itemsRemaining--;
+    addScore(50);
+    activateFrenzy();
+  }
+
+  function activateFrenzy(){
+    state.frightTimer = 5000;
+    state.ghostsEatenInFrenzy = 0;
+    ghosts.forEach(g => { if(g.mode !== 'eaten') setGhostMode(g, 'frightened'); });
+    playPower();
+  }
+
+  function loseLife(){
+    state.lives--;
+    playDeath();
+    updateHUD();
+    if(state.lives <= 0){
+      state.gameState = 'gameover';
+      showGameOver();
+    } else {
+      placeEntities();
+      state.frightTimer = 0;
+      state.freezeTimer = 0;
+      state.pauseTimer = 900;
+    }
+  }
+
+  // Shield skill absorbs one ghost hit per level instead of losing a life.
+  function handleGhostHit(){
+    if(state.shieldCharge){
+      state.shieldCharge = false;
+      playShield();
+      placeEntities();
+      state.frightTimer = 0;
+      state.freezeTimer = 0;
+      state.pauseTimer = 900;
+      updateHUD();
+    } else {
+      loseLife();
+    }
+  }
+
+  function update(dt){
+    if(state.gameState !== 'playing') return;
+    if(!document.getElementById('achievementPanel').classList.contains('hidden')) return;
+    if(state.pauseTimer > 0){
+      state.pauseTimer -= dt;
+      return;
+    }
+
+    stepPacman();
+    ghosts.forEach(stepGhost);
+
+    // item collection
+    const pc = currentTile(pacman);
+    const center = tileCenter(pc.col, pc.row);
+    if(Math.abs(pacman.x - center.x) < 4 && Math.abs(pacman.y - center.y) < 4){
+      const val = state.items[pc.row][pc.col];
+      if(val === 1){
+        collectStar(pc.row, pc.col);
+        updateHUD();
+      } else if(val === 2){
+        collectPlanet(pc.row, pc.col);
+        updateHUD();
+      }
+    }
+
+    // Magnet skill: auto-collect stars within a 2-tile radius
+    if(state.skills.magnet){
+      let collected = false;
+      for(let dr=-2; dr<=2; dr++){
+        for(let dc=-2; dc<=2; dc++){
+          if(dr*dr + dc*dc > 4) continue;
+          const rr = pc.row + dr, cc = pc.col + dc;
+          if(rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue;
+          if(state.items[rr][cc] === 1){
+            collectStar(rr, cc);
+            collected = true;
+          }
+        }
+      }
+      if(collected) updateHUD();
+    }
+
+    // black hole collision (level 3+)
+    if(state.level >= 3){
+      for(const b of BLACKHOLE_TILES){
+        const bc = tileCenter(b[0], b[1]);
+        const dx = pacman.x - bc.x, dy = pacman.y - bc.y;
+        if(dx*dx + dy*dy < (TILE*0.4)*(TILE*0.4)){
+          loseLife();
+          return;
+        }
+      }
+    }
+
+    // ghost collisions
+    for(const g of ghosts){
+      const dx = pacman.x - g.x, dy = pacman.y - g.y;
+      if(dx*dx + dy*dy < (TILE*0.55)*(TILE*0.55)){
+        if(g.mode === 'frightened'){
+          setGhostMode(g, 'eaten');
+          addScore(200);
+          playGhostEaten();
+          state.ghostsEatenInFrenzy++;
+          if(state.ghostsEatenInFrenzy >= 3) unlockAchievement('ghostHunter');
+          updateHUD();
+        } else if(g.mode === 'chase'){
+          handleGhostHit();
+          return;
+        }
+      }
+    }
+
+    // frighten timer countdown
+    if(state.frightTimer > 0){
+      state.frightTimer -= dt;
+      if(state.frightTimer <= 0){
+        state.frightTimer = 0;
+        ghosts.forEach(g => { if(g.mode === 'frightened') setGhostMode(g, 'chase'); });
+      }
+    }
+
+    // freeze timer countdown (Freeze skill)
+    if(state.freezeTimer > 0){
+      state.freezeTimer -= dt;
+      if(state.freezeTimer < 0) state.freezeTimer = 0;
+    }
+
+    // Black Hole Survivor achievement
+    if(state.level === 3 && !state.achievements.blackHoleSurvivor){
+      if(nowMs() - state.level3StartTime >= 30000){
+        unlockAchievement('blackHoleSurvivor');
+      }
+    }
+
+    // level complete check
+    if(state.itemsRemaining <= 0 && !state.levelTransition){
+      state.levelTransition = true;
+      playLevelComplete();
+
+      if(state.lives === state.livesAtLevelStart) unlockAchievement('untouchable');
+      if(state.level === 1 && (nowMs() - state.levelStartTime) < 60000) unlockAchievement('speedDemon');
+
+      if(state.level >= 3){
+        state.gameState = 'win';
+        showWin();
+        unlockAchievement('champion');
+      } else {
+        state.gameState = 'levelcomplete';
+        showLevelComplete();
+        const targetLevel = state.level + 1;
+        setTimeout(() => {
+          if(state.gameState === 'levelcomplete'){
+            state.levelTransition = false;
+            showSkillScreen(targetLevel);
+          }
+        }, 2000);
+      }
+    }
+  }
+
+  // ===================== RENDERING =====================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  canvas.width = COLS * TILE;
+  canvas.height = ROWS * TILE;
+
+  // parallax background star layers: far stars move slowly, near stars fast
+  const PARALLAX_STEP = 1.2;
+  const starLayers = [
+    {speedMul: 0.15, count: 70, sizeRange: [0.3, 0.9], stars: []}, // far
+    {speedMul: 0.40, count: 55, sizeRange: [0.6, 1.4], stars: []}, // mid
+    {speedMul: 0.85, count: 30, sizeRange: [1.0, 2.1], stars: []}, // near
+  ];
+  starLayers.forEach(layer => {
+    for(let i=0;i<layer.count;i++){
+      layer.stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: layer.sizeRange[0] + Math.random() * (layer.sizeRange[1] - layer.sizeRange[0]),
+        phase: Math.random() * Math.PI * 2,
+        twinkle: 0.002 + Math.random() * 0.004,
+      });
+    }
+  });
+
+  // slowly drifting nebula clouds
+  const nebulae = [
+    {x: canvas.width*0.22, y: canvas.height*0.28, r: 95, vx: 0.012, vy: 0.005, hue: '130,40,220'},
+    {x: canvas.width*0.75, y: canvas.height*0.55, r: 120, vx: -0.008, vy: 0.007, hue: '0,160,230'},
+    {x: canvas.width*0.45, y: canvas.height*0.85, r: 75, vx: 0.006, vy: -0.009, hue: '220,30,90'},
+  ];
+
+  function wrapCoord(v, size, margin){
+    const range = size + margin*2;
+    let nv = (v + margin) % range;
+    if(nv < 0) nv += range;
+    return nv - margin;
+  }
+
+  // background color shift per level: deep blue -> purple -> dark red
+  const LEVEL_BG_COLORS = {
+    1: ['#02050f', '#0a1a40'],
+    2: ['#0a0420', '#2a0a40'],
+    3: ['#1a0505', '#2a0510'],
+  };
+
+  // pre-render maze to an offscreen canvas (static)
+  const mazeCanvas = document.createElement('canvas');
+  mazeCanvas.width = canvas.width;
+  mazeCanvas.height = canvas.height;
+  (function prerenderMaze(){
+    const mctx = mazeCanvas.getContext('2d');
+    for(let r=0;r<ROWS;r++){
+      for(let c=0;c<COLS;c++){
+        const x = c*TILE, y = r*TILE;
+        if(MAZE[r][c] === 1){
+          const grad = mctx.createLinearGradient(x, y, x+TILE, y+TILE);
+          grad.addColorStop(0, '#161048');
+          grad.addColorStop(1, '#2a1454');
+          mctx.fillStyle = grad;
+          mctx.fillRect(x, y, TILE, TILE);
+
+          mctx.save();
+          mctx.lineWidth = 2;
+          const edges = [
+            {d:[0,-1], p1:[x,y], p2:[x+TILE,y]},
+            {d:[0,1],  p1:[x,y+TILE], p2:[x+TILE,y+TILE]},
+            {d:[-1,0], p1:[x,y], p2:[x,y+TILE]},
+            {d:[1,0],  p1:[x+TILE,y], p2:[x+TILE,y+TILE]},
+          ];
+          for(const e of edges){
+            const nc = c + e.d[0], nr = r + e.d[1];
+            if(!isWall(nc, nr)){
+              const color = isHouseTile(nc, nr) ? '#ff66cc' : '#33ccff';
+              mctx.strokeStyle = color;
+              mctx.shadowColor = color;
+              mctx.shadowBlur = 8;
+              mctx.beginPath();
+              mctx.moveTo(e.p1[0], e.p1[1]);
+              mctx.lineTo(e.p2[0], e.p2[1]);
+              mctx.stroke();
+            }
+          }
+          mctx.restore();
+        } else if(isHouseTile(c, r)){
+          mctx.fillStyle = 'rgba(120,40,160,0.15)';
+          mctx.fillRect(x, y, TILE, TILE);
+        }
+      }
+    }
+  })();
+
+  function drawBackground(time){
+    const colors = LEVEL_BG_COLORS[state.level] || LEVEL_BG_COLORS[1];
+    const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+    grad.addColorStop(0, colors[0]);
+    grad.addColorStop(1, colors[1]);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // drifting nebula clouds
+    for(const neb of nebulae){
+      neb.x = wrapCoord(neb.x + neb.vx, canvas.width, neb.r);
+      neb.y = wrapCoord(neb.y + neb.vy, canvas.height, neb.r);
+      const ngrad = ctx.createRadialGradient(neb.x, neb.y, 0, neb.x, neb.y, neb.r);
+      ngrad.addColorStop(0, 'rgba(' + neb.hue + ',0.16)');
+      ngrad.addColorStop(1, 'rgba(' + neb.hue + ',0)');
+      ctx.fillStyle = ngrad;
+      ctx.fillRect(neb.x - neb.r, neb.y - neb.r, neb.r*2, neb.r*2);
+    }
+
+    // parallax star layers: shift opposite to Pacman's movement direction
+    const moveX = pacman.dir.x, moveY = pacman.dir.y;
+    for(const layer of starLayers){
+      const shiftX = -moveX * layer.speedMul * PARALLAX_STEP;
+      const shiftY = -moveY * layer.speedMul * PARALLAX_STEP;
+      for(const s of layer.stars){
+        s.x = wrapCoord(s.x + shiftX, canvas.width, 2);
+        s.y = wrapCoord(s.y + shiftY, canvas.height, 2);
+        const alpha = 0.3 + 0.7 * Math.abs(Math.sin(time * s.twinkle + s.phase));
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(255,255,255,' + alpha.toFixed(2) + ')';
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI*2);
+        ctx.fill();
+      }
+    }
+  }
+
+  function drawPlanet(cx, cy, time, c, r){
+    const colors = ['#ff6b6b','#4dd0e1','#ffd54f','#81c784','#ba68c8'];
+    const color = colors[(c*3 + r) % colors.length];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(time * 0.0008);
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(0, 0, 6, 0, Math.PI*2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 10, 3.5, 0, 0, Math.PI*2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBlackHole(cx, cy, time){
+    ctx.save();
+    const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, 11);
+    grad.addColorStop(0, '#000000');
+    grad.addColorStop(0.55, '#1a0033');
+    grad.addColorStop(1, 'rgba(80,0,140,0)');
+    ctx.fillStyle = grad;
+    ctx.shadowColor = '#9b30ff';
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 11, 0, Math.PI*2);
+    ctx.fill();
+    for(let i=0;i<3;i++){
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(time * 0.0025 + i * (Math.PI*2/3));
+      ctx.strokeStyle = 'rgba(190,100,255,' + (0.5 - i*0.12).toFixed(2) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 3, 0, 0, Math.PI*1.4);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.fillStyle = '#000';
+    ctx.arc(cx, cy, 3, 0, Math.PI*2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawItems(time){
+    for(let r=0;r<ROWS;r++){
+      for(let c=0;c<COLS;c++){
+        const val = state.items[r][c];
+        if(val === 0) continue;
+        const cx = c*TILE + TILE/2, cy = r*TILE + TILE/2;
+        if(val === 1){
+          const pulse = 0.6 + 0.4 * Math.sin(time*0.006 + (c+r));
+          ctx.save();
+          ctx.fillStyle = '#fff7b0';
+          ctx.shadowColor = '#fff7b0';
+          ctx.shadowBlur = 6*pulse + 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, 2.4, 0, Math.PI*2);
+          ctx.fill();
+          ctx.restore();
+        } else if(val === 2){
+          drawPlanet(cx, cy, time, c, r);
+        } else if(val === 3){
+          drawBlackHole(cx, cy, time);
+        }
+      }
+    }
+  }
+
+  function drawPacman(){
+    pacman.mouthPhase += 0.18;
+    const moving = (pacman.dir.x !== 0 || pacman.dir.y !== 0);
+    const mouthOpen = moving ? (Math.abs(Math.sin(pacman.mouthPhase)) * 0.22 + 0.04) : 0.04;
+    ctx.save();
+    ctx.translate(pacman.x, pacman.y);
+    ctx.rotate(pacman.angle);
+    ctx.fillStyle = '#ffe600';
+    ctx.shadowColor = '#ffe600';
+    ctx.shadowBlur = 12;
+    ctx.beginPath();
+    const start = mouthOpen * Math.PI;
+    const end = Math.PI*2 - mouthOpen * Math.PI;
+    ctx.moveTo(0, 0);
+    ctx.arc(0, 0, pacman.radius, start, end);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawGhostEyes(g, x, y, r, onlyEyes){
+    const eyeOffsetX = r*0.35, eyeOffsetY = -r*0.15, eyeR = r*0.28;
+    const pupilOffset = {x: g.dir.x * eyeR*0.5, y: g.dir.y * eyeR*0.5};
+    for(const side of [-1, 1]){
+      const ex = x + side*eyeOffsetX, ey = y + eyeOffsetY;
+      ctx.save();
+      ctx.fillStyle = '#fff';
+      ctx.shadowColor = '#fff';
+      ctx.shadowBlur = onlyEyes ? 6 : 4;
+      ctx.beginPath();
+      ctx.arc(ex, ey, eyeR, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+
+      const pupilColor = g.mode === 'frightened' ? '#ff3333' : '#1133aa';
+      ctx.save();
+      ctx.fillStyle = pupilColor;
+      ctx.beginPath();
+      ctx.arc(ex + pupilOffset.x, ey + pupilOffset.y, eyeR*0.5, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function drawGhost(g, time){
+    const r = TILE * 0.45;
+    const x = g.x, y = g.y;
+
+    if(g.mode === 'eaten'){
+      drawGhostEyes(g, x, y, r, true);
+      return;
+    }
+
+    let fillColor = g.color;
+    let alpha = 1;
+    if(g.mode === 'frightened'){
+      const flashing = state.frightTimer < 1500 && Math.floor(time/200) % 2 === 0;
+      fillColor = flashing ? '#ffffff' : '#1b1040';
+      alpha = 0.8;
+    }
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = fillColor;
+    ctx.shadowColor = fillColor;
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.arc(x, y - r*0.1, r, Math.PI, 0, false);
+    ctx.lineTo(x + r, y + r*0.6);
+    const waves = 4, ww = (2*r) / waves;
+    for(let i=0;i<waves;i++){
+      const dirSign = i % 2 === 0 ? -1 : 1;
+      ctx.quadraticCurveTo(
+        x + r - ww*(i+0.5), y + r*0.6 + dirSign*r*0.35,
+        x + r - ww*(i+1), y + r*0.6
+      );
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    drawGhostEyes(g, x, y, r, false);
+
+    // Freeze skill: icy overlay while ghosts are frozen
+    if(state.freezeTimer > 0){
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = '#bff2ff';
+      ctx.shadowColor = '#bff2ff';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(x, y, r*1.05, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function render(time){
+    drawBackground(time);
+    ctx.drawImage(mazeCanvas, 0, 0);
+    drawItems(time);
+    ghosts.forEach(g => drawGhost(g, time));
+    drawPacman();
+  }
+
+  // ===================== HUD / OVERLAYS =====================
+  const scoreVal = document.getElementById('scoreVal');
+  const levelVal = document.getElementById('levelVal');
+  const livesIcons = document.getElementById('livesIcons');
+  const skillsWrap = document.getElementById('skillsWrap');
+
+  function updateHUD(){
+    scoreVal.textContent = state.score;
+    levelVal.textContent = state.level;
+    livesIcons.innerHTML = '';
+    for(let i=0;i<state.lives;i++){
+      const span = document.createElement('span');
+      span.className = 'life-icon';
+      livesIcons.appendChild(span);
+    }
+
+    // active-skill badges
+    skillsWrap.innerHTML = '';
+    if(state.skills.speed) skillsWrap.appendChild(makeSkillBadge(SKILLS.speed.icon, true));
+    if(state.skills.shield) skillsWrap.appendChild(makeSkillBadge(SKILLS.shield.icon, state.shieldCharge));
+    if(state.skills.magnet) skillsWrap.appendChild(makeSkillBadge(SKILLS.magnet.icon, true));
+    if(state.skills.freeze) skillsWrap.appendChild(makeSkillBadge(SKILLS.freeze.icon, state.freezeCharge));
+    if(state.doubleScoreActive){
+      const span = document.createElement('span');
+      span.className = 'skill-badge double';
+      span.textContent = '2X';
+      skillsWrap.appendChild(span);
+    }
+  }
+
+  function makeSkillBadge(icon, charged){
+    const span = document.createElement('span');
+    span.className = 'skill-badge' + (charged ? '' : ' used');
+    span.textContent = icon;
+    return span;
+  }
+
+  function hideOverlays(){
+    document.querySelectorAll('.overlay').forEach(o => o.classList.add('hidden'));
+  }
+  function showLevelComplete(){
+    document.getElementById('completedLevel').textContent = state.level;
+    document.getElementById('levelCompleteScreen').classList.remove('hidden');
+  }
+  function showGameOver(){
+    document.getElementById('finalScore').textContent = state.score;
+    document.getElementById('gameOverScreen').classList.remove('hidden');
+  }
+  function showWin(){
+    document.getElementById('winScore').textContent = state.score;
+    document.getElementById('winScreen').classList.remove('hidden');
+  }
+
+  // ===================== SKILL TREE =====================
+  function pickRandomSkills(n){
+    const ids = SKILL_IDS.slice();
+    for(let i=ids.length-1;i>0;i--){
+      const j = Math.floor(Math.random()*(i+1));
+      const tmp = ids[i]; ids[i] = ids[j]; ids[j] = tmp;
+    }
+    return ids.slice(0, n);
+  }
+
+  function applySkill(id){
+    if(id === 'speed'){
+      state.skills.speed = true;
+      pacman.baseSpeed *= 1.2;
+      pacman.speed = pacman.baseSpeed;
+    } else if(id === 'shield'){
+      state.skills.shield = true;
+    } else if(id === 'magnet'){
+      state.skills.magnet = true;
+    } else if(id === 'freeze'){
+      state.skills.freeze = true;
+    } else if(id === 'doubleScore'){
+      state.pendingDoubleScore = true;
+    }
+  }
+
+  function showSkillScreen(targetLevel){
+    state.gameState = 'skillselect';
+    hideOverlays();
+    const cardsEl = document.getElementById('skillCards');
+    cardsEl.innerHTML = '';
+    const choices = pickRandomSkills(3);
+    choices.forEach(id => {
+      const skill = SKILLS[id];
+      const card = document.createElement('div');
+      card.className = 'skill-card';
+      card.innerHTML = '<span class="icon">' + skill.icon + '</span>' +
+        '<span class="name">' + skill.name + '</span>' +
+        '<span class="desc">' + skill.desc + '</span>';
+      card.addEventListener('click', () => {
+        ensureAudio();
+        applySkill(id);
+        initLevel(targetLevel);
+        state.gameState = 'playing';
+        state.levelTransition = false;
+        hideOverlays();
+      });
+      cardsEl.appendChild(card);
+    });
+    document.getElementById('skillScreen').classList.remove('hidden');
+  }
+
+  // ===================== ACHIEVEMENTS =====================
+  function loadAchievements(){
+    try {
+      const saved = JSON.parse(localStorage.getItem('pacman_achievements') || '{}');
+      ACHIEVEMENT_IDS.forEach(id => { if(saved[id]) state.achievements[id] = true; });
+    } catch(e) { /* localStorage unavailable */ }
+  }
+  function saveAchievements(){
+    try {
+      localStorage.setItem('pacman_achievements', JSON.stringify(state.achievements));
+    } catch(e) { /* localStorage unavailable */ }
+  }
+
+  function unlockAchievement(id){
+    if(state.achievements[id]) return;
+    state.achievements[id] = true;
+    saveAchievements();
+    showAchievementBanner(id);
+    renderAchievementPanel();
+  }
+
+  const achievementBanner = document.getElementById('achievementBanner');
+  let bannerTimer = null;
+  function showAchievementBanner(id){
+    const a = ACHIEVEMENTS[id];
+    achievementBanner.textContent = a.icon + ' Achievement Unlocked: ' + a.name;
+    achievementBanner.classList.add('show');
+    if(bannerTimer) clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => {
+      achievementBanner.classList.remove('show');
+    }, 3000);
+  }
+
+  function renderAchievementPanel(){
+    const list = document.getElementById('achievementList');
+    list.innerHTML = '';
+    ACHIEVEMENT_IDS.forEach(id => {
+      const a = ACHIEVEMENTS[id];
+      const unlocked = !!state.achievements[id];
+      const item = document.createElement('div');
+      item.className = 'achievement-item' + (unlocked ? ' unlocked' : '');
+      item.innerHTML = '<span class="ach-icon">' + a.icon + '</span>' +
+        '<span class="ach-text"><b>' + a.name + '</b><br>' + a.desc + '</span>';
+      list.appendChild(item);
+    });
+  }
+
+  // ===================== AUDIO (Web Audio API) =====================
+  let audioCtx = null;
+  function ensureAudio(){
+    if(!audioCtx){
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(AC) audioCtx = new AC();
+    } else if(audioCtx.state === 'suspended'){
+      audioCtx.resume();
+    }
+  }
+  function beep(freq, duration, type, vol, glideTo){
+    if(!audioCtx) return;
+    const t = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = type || 'square';
+    osc.frequency.setValueAtTime(freq, t);
+    if(glideTo) osc.frequency.exponentialRampToValueAtTime(Math.max(glideTo, 1), t + duration);
+    gain.gain.setValueAtTime(vol || 0.2, t);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + duration);
+  }
+  let chompToggle = false;
+  function playChomp(){
+    chompToggle = !chompToggle;
+    beep(chompToggle ? 260 : 220, 0.06, 'square', 0.12);
+  }
+  function playGhostEaten(){
+    beep(600, 0.18, 'sawtooth', 0.2, 1400);
+  }
+  function playDeath(){
+    beep(500, 0.7, 'sawtooth', 0.25, 60);
+  }
+  function playPower(){
+    beep(150, 0.35, 'square', 0.2, 500);
+  }
+  function playShield(){
+    beep(880, 0.25, 'triangle', 0.2, 440);
+  }
+  function playFreeze(){
+    beep(1200, 0.4, 'sine', 0.18, 300);
+  }
+  function playLevelComplete(){
+    const notes = [440, 554, 659, 880];
+    notes.forEach((f, i) => {
+      setTimeout(() => beep(f, 0.18, 'square', 0.2), i * 150);
+    });
+  }
+
+  // ===================== CONTROLS =====================
+  function setNextDir(dx, dy){
+    pacman.nextDir = {x: dx, y: dy};
+  }
+
+  function tryFreeze(){
+    if(state.gameState !== 'playing') return;
+    if(!state.skills.freeze || !state.freezeCharge) return;
+    state.freezeCharge = false;
+    state.freezeTimer = 3000;
+    playFreeze();
+    updateHUD();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    switch(e.key){
+      case 'ArrowUp': case 'w': case 'W': setNextDir(0,-1); e.preventDefault(); break;
+      case 'ArrowDown': case 's': case 'S': setNextDir(0,1); e.preventDefault(); break;
+      case 'ArrowLeft': case 'a': case 'A': setNextDir(-1,0); e.preventDefault(); break;
+      case 'ArrowRight': case 'd': case 'D': setNextDir(1,0); e.preventDefault(); break;
+      case ' ': tryFreeze(); e.preventDefault(); break;
+    }
+  });
+
+  function bindBtn(id, dx, dy){
+    const el = document.getElementById(id);
+    const handler = (e) => { e.preventDefault(); ensureAudio(); setNextDir(dx, dy); };
+    el.addEventListener('touchstart', handler, {passive:false});
+    el.addEventListener('mousedown', handler);
+  }
+  bindBtn('btnUp', 0, -1);
+  bindBtn('btnDown', 0, 1);
+  bindBtn('btnLeft', -1, 0);
+  bindBtn('btnRight', 1, 0);
+
+  const btnFreeze = document.getElementById('btnFreeze');
+  const freezeHandler = (e) => { e.preventDefault(); ensureAudio(); tryFreeze(); };
+  btnFreeze.addEventListener('touchstart', freezeHandler, {passive:false});
+  btnFreeze.addEventListener('mousedown', freezeHandler);
+
+  document.getElementById('trophyBtn').addEventListener('click', () => {
+    ensureAudio();
+    renderAchievementPanel();
+    document.getElementById('achievementPanel').classList.remove('hidden');
+  });
+  document.getElementById('closeAchBtn').addEventListener('click', () => {
+    document.getElementById('achievementPanel').classList.add('hidden');
+  });
+
+  document.getElementById('startBtn').addEventListener('click', () => {
+    ensureAudio();
+    state.score = 0;
+    state.lives = 3;
+    state.levelTransition = false;
+    initLevel(1);
+    state.gameState = 'playing';
+    hideOverlays();
+  });
+  document.getElementById('restartBtn1').addEventListener('click', () => { ensureAudio(); restartGame(); });
+  document.getElementById('restartBtn2').addEventListener('click', () => { ensureAudio(); restartGame(); });
+
+  // ===================== INIT / LOOP =====================
+  loadAchievements();
+  renderAchievementPanel();
+  initLevel(1);
+
+  let lastTime = 0;
+  function loop(time){
+    const dt = Math.min(time - lastTime, 100);
+    lastTime = time;
+    update(dt);
+    render(time);
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
+
